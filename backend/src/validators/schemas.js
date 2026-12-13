@@ -9,11 +9,18 @@ export const createVendorSchema = z.object({
   paymentTerms: z.enum(["Net 15", "Net 30", "Net 45", "Immediate"]).default("Net 30"),
 });
 
+export const journalLineSchema = z.object({
+  accountCode: z.string().trim().min(3),
+  debit: z.number().min(0).default(0),
+  credit: z.number().min(0).default(0),
+});
+
 export const createJournalEntrySchema = z.object({
   reference: z.string().trim().min(4, "Reference description is required"),
-  debitAccount: z.string().trim().min(3, "Debit account code is required"),
-  creditAccount: z.string().trim().min(3, "Credit account code is required"),
-  amount: z.number().positive("Amount must be greater than zero"),
+  debitAccount: z.string().trim().min(3).optional(),
+  creditAccount: z.string().trim().min(3).optional(),
+  amount: z.number().positive().optional(),
+  lines: z.array(journalLineSchema).min(2).optional(),
 });
 
 export const createPurchaseOrderSchema = z.object({
