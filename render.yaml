@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: enterprisex-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: AI_PROVIDER_MODE
+        value: mock
+      - key: AI_MODEL_PRIMARY
+        value: gemini-2.5-flash
+      - key: JWT_SECRET
+        generateValue: true

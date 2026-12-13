@@ -8,6 +8,7 @@ import salesRouter from "./routes/sales.js";
 import vendorsRouter from "./routes/vendors.js";
 import aiRouter from "./routes/ai.js";
 import { attachAuthContext, requireModuleAccess } from "./middleware/authRbac.js";
+import { telemetryMiddleware, getMetricsSnapshot } from "./middleware/observability.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
 export function createApp() {
@@ -15,6 +16,7 @@ export function createApp() {
 
   app.use(cors());
   app.use(express.json({ limit: "1mb" }));
+  app.use(telemetryMiddleware);
   app.use(attachAuthContext);
 
   app.get("/health", (req, res) => {
@@ -29,6 +31,13 @@ export function createApp() {
     res.json({
       status: "ready",
       modules: ["auth", "finance", "procurement", "inventory", "sales", "vendors", "ai"],
+    });
+  });
+
+  app.get("/metrics", (req, res) => {
+    res.json({
+      success: true,
+      data: getMetricsSnapshot(),
     });
   });
 
