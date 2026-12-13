@@ -1,8 +1,18 @@
 import { Router } from "express";
-import { aiQuerySchema, ragSearchSchema, ragIngestSchema } from "../validators/schemas.js";
+import {
+  aiQuerySchema,
+  ragSearchSchema,
+  ragIngestSchema,
+  workflowDecisionSchema,
+} from "../validators/schemas.js";
 import { runErpCopilot } from "../services/llmOrchestrator.js";
 import { hybridRagSearch, ingestKnowledgeDocument } from "../services/hybridRagEngine.js";
-import { requireAuth, requireModuleAccess } from "../middleware/authRbac.js";
+import {
+  listWorkflowRuns,
+  runReplenishmentWorkflow,
+  decideWorkflowRun,
+} from "../services/agentWorkflowEngine.js";
+import { requireAuth, requireModuleAccess, recordGovernanceEvent } from "../middleware/authRbac.js";
 
 const router = Router();
 
@@ -55,6 +65,56 @@ router.post("/rag/ingest", requireAuth, requireModuleAccess("audit"), (req, res,
         vectorDimensions: doc.embedding.length,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/workflows", (req, res) => {
+  const runs = listWorkflowRuns();
+  res.json({ success: true, count: runs.length, data: runs });
+});
+
+router.post("/workflows/replenishment", (req, res, next) => {
+  try {
+    const actor = req.user?.email || "ops@enterprisex.io";
+    const role = req.user?.role || "admin";
+    const run = runReplenishmentWorkflow({ requestedBy: actor, role });
+
+    recordGovernanceEvent({
+      actor,
+      role,
+      action: "AGENT_WORKFLOW_STARTED",
+      resourceId: run.id,
+    });
+
+    res.status(201).json({ success: true, data: run });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/workflows/:id/decision", (req, res, next) => {
+  try {
+    const { decision } = workflowDecisionSchema.parse(req.body);
+    const decidedBy = req.user?.email || "manager@enterprisex.io";
+    const decidedRole = req.user?.role || "manager";
+
+    const result = decideWorkflowRun({
+      workflowId: req.params.id,
+      decision,
+      decidedBy,
+      decidedRole,
+    });
+
+    recordGovernanceEvent({
+      actor: decidedBy,
+      role: decidedRole,
+      action: `AGENT_WORKFLOW_${decision}D`,
+      resourceId: result.workflow.id,
+    });
+
+    res.json({ success: true, data: result });
   } catch (err) {
     next(err);
   }

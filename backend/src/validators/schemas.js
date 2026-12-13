@@ -87,3 +87,7 @@ export const ragIngestSchema = z.object({
   title: z.string().trim().min(4, "Document title is required"),
   content: z.string().trim().min(10, "Document content must be at least 10 characters"),
 });
+
+export const workflowDecisionSchema = z.object({
+  decision: z.enum(["APPROVE", "REJECT"]),
+});
