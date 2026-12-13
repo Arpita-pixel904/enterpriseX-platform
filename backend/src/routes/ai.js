@@ -12,6 +12,7 @@ import {
   runReplenishmentWorkflow,
   decideWorkflowRun,
 } from "../services/agentWorkflowEngine.js";
+import { runAiEvaluationSuite } from "../services/aiEvaluator.js";
 import { requireAuth, requireModuleAccess, recordGovernanceEvent } from "../middleware/authRbac.js";
 
 const router = Router();
@@ -115,6 +116,15 @@ router.post("/workflows/:id/decision", (req, res, next) => {
     });
 
     res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/evaluate", async (req, res, next) => {
+  try {
+    const report = await runAiEvaluationSuite();
+    res.json({ success: true, data: report });
   } catch (err) {
     next(err);
   }
