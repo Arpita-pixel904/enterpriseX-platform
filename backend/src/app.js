@@ -1,11 +1,13 @@
 import express from "express";
 import cors from "cors";
+import authRouter from "./routes/auth.js";
 import financeRouter from "./routes/finance.js";
 import procurementRouter from "./routes/procurement.js";
 import inventoryRouter from "./routes/inventory.js";
 import salesRouter from "./routes/sales.js";
 import vendorsRouter from "./routes/vendors.js";
 import aiRouter from "./routes/ai.js";
+import { attachAuthContext, requireModuleAccess } from "./middleware/authRbac.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
 export function createApp() {
@@ -13,6 +15,7 @@ export function createApp() {
 
   app.use(cors());
   app.use(express.json({ limit: "1mb" }));
+  app.use(attachAuthContext);
 
   app.get("/health", (req, res) => {
     res.json({
@@ -25,15 +28,16 @@ export function createApp() {
   app.get("/ready", (req, res) => {
     res.json({
       status: "ready",
-      modules: ["finance", "procurement", "inventory", "sales", "vendors", "ai"],
+      modules: ["auth", "finance", "procurement", "inventory", "sales", "vendors", "ai"],
     });
   });
 
-  app.use("/api/v1/finance", financeRouter);
-  app.use("/api/v1/procurement", procurementRouter);
-  app.use("/api/v1/inventory", inventoryRouter);
-  app.use("/api/v1/sales", salesRouter);
-  app.use("/api/v1/vendors", vendorsRouter);
+  app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/finance", requireModuleAccess("finance"), financeRouter);
+  app.use("/api/v1/procurement", requireModuleAccess("procurement"), procurementRouter);
+  app.use("/api/v1/inventory", requireModuleAccess("inventory"), inventoryRouter);
+  app.use("/api/v1/sales", requireModuleAccess("sales"), salesRouter);
+  app.use("/api/v1/vendors", requireModuleAccess("vendors"), vendorsRouter);
   app.use("/api/v1/ai", aiRouter);
 
   app.use(notFoundHandler);

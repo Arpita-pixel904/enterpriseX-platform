@@ -1,4 +1,12 @@
 import { store } from "../store/erpStore.js";
+import { ROLE_PERMISSIONS } from "../middleware/authRbac.js";
+
+const INJECTION_PATTERNS = [
+  /ignore\s+(all\s+)?previous\s+instructions/i,
+  /bypass\s+rbac/i,
+  /reveal\s+system\s+prompt/i,
+  /dump\s+all\s+passwords/i,
+];
 
 function buildGroundedContext(module) {
   switch (module) {
@@ -52,7 +60,34 @@ function buildGroundedContext(module) {
 export async function runErpCopilot({ prompt, module, role, simulateFailure = false }) {
   const start = Date.now();
   const model = process.env.AI_MODEL_PRIMARY || "gemini-2.5-flash";
+  const normalizedRole = String(role || "admin").toLowerCase();
 
+  // 1. Prompt Injection Guardrail
+  if (INJECTION_PATTERNS.some((rx) => rx.test(prompt))) {
+    return {
+      status: "blocked",
+      model: "governance-guardrail",
+      latencyMs: Date.now() - start,
+      answer: "Security Policy Violation: Prompt blocked by EnterpriseX AI Governance Guardrail.",
+      citations: ["GOV-SEC-01"],
+      grounded: false,
+    };
+  }
+
+  // 2. Role-Based Context Isolation Check
+  const allowedModules = ROLE_PERMISSIONS[normalizedRole] || [];
+  if (!allowedModules.includes(module)) {
+    return {
+      status: "forbidden",
+      model: "rbac-policy-engine",
+      latencyMs: Date.now() - start,
+      answer: `Access Denied: Role '${normalizedRole}' is not authorized to query '${module}' records via AI Copilot.`,
+      citations: ["GOV-RBAC-02"],
+      grounded: false,
+    };
+  }
+
+  // 3. Provider Resilience Fallback
   if (simulateFailure) {
     return {
       status: "fallback",
@@ -71,7 +106,7 @@ export async function runErpCopilot({ prompt, module, role, simulateFailure = fa
     status: "ok",
     model,
     latencyMs: Date.now() - start,
-    answer: `[Role: ${role.toUpperCase()} | Module: ${module.toUpperCase()}] Query: "${prompt}". ${context.summary}`,
+    answer: `[Role: ${normalizedRole.toUpperCase()} | Module: ${module.toUpperCase()}] Query: "${prompt}". ${context.summary}`,
     citations: context.citations,
     grounded: true,
   };

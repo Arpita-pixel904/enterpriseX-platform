@@ -7,7 +7,11 @@ const router = Router();
 router.post("/copilot", async (req, res, next) => {
   try {
     const parsed = aiQuerySchema.parse(req.body);
-    const result = await runErpCopilot(parsed);
+    const effectiveRole = req.user ? req.user.role : parsed.role;
+    const result = await runErpCopilot({
+      ...parsed,
+      role: effectiveRole,
+    });
     res.json({
       success: true,
       data: result,
