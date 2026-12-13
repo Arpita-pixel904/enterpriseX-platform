@@ -1,0 +1,78 @@
+import { store } from "../store/erpStore.js";
+
+function buildGroundedContext(module) {
+  switch (module) {
+    case "finance":
+      return {
+        summary: `Finance Ledger tracks ${store.journalEntries.length} journal entries. Pending review: ${
+          store.journalEntries.filter((j) => j.status === "Pending Review").map((j) => j.id).join(", ") || "None"
+        }.`,
+        citations: store.journalEntries.map((j) => j.id),
+      };
+    case "procurement":
+      return {
+        summary: `Procurement tracks ${store.purchaseOrders.length} active POs. Pending approval: ${
+          store.purchaseOrders.filter((p) => p.status === "Pending Approval").map((p) => p.id).join(", ") || "None"
+        }.`,
+        citations: store.purchaseOrders.map((p) => p.id),
+      };
+    case "inventory": {
+      const lowStock = store.inventory.filter((i) => i.quantityOnHand < i.reorderPoint);
+      return {
+        summary: `Inventory tracks ${store.inventory.length} SKUs. Low-stock alerts: ${
+          lowStock.map((i) => `${i.sku} (${i.quantityOnHand}/${i.reorderPoint})`).join(", ") || "None"
+        }.`,
+        citations: store.inventory.map((i) => i.sku),
+      };
+    }
+    case "sales":
+      return {
+        summary: `Sales tracks ${store.salesOrders.length} customer orders totaling ₹${store.salesOrders
+          .reduce((acc, s) => acc + s.totalAmount, 0)
+          .toLocaleString("en-IN")}.`,
+        citations: store.salesOrders.map((s) => s.id),
+      };
+    case "vendors":
+      return {
+        summary: `Vendor Master tracks ${store.vendors.length} vendors. Under audit: ${
+          store.vendors.filter((v) => v.status === "Under Audit").map((v) => v.id).join(", ") || "None"
+        }.`,
+        citations: store.vendors.map((v) => v.id),
+      };
+    default: {
+      const lowStockCount = store.inventory.filter((i) => i.quantityOnHand < i.reorderPoint).length;
+      return {
+        summary: `Executive Snapshot: ${store.journalEntries.length} ledger entries, ${store.purchaseOrders.length} POs, ${lowStockCount} low-stock SKU alert(s), and ${store.salesOrders.length} active sales orders.`,
+        citations: ["GL-Q4", ...store.purchaseOrders.map((p) => p.id), ...store.inventory.map((i) => i.sku)],
+      };
+    }
+  }
+}
+
+export async function runErpCopilot({ prompt, module, role, simulateFailure = false }) {
+  const start = Date.now();
+  const model = process.env.AI_MODEL_PRIMARY || "gemini-2.5-flash";
+
+  if (simulateFailure) {
+    return {
+      status: "fallback",
+      model: "deterministic-fallback",
+      latencyMs: Date.now() - start,
+      answer:
+        "AI provider is temporarily unavailable. Deterministic ERP rule engine active: review pending POs and low-stock items directly in module workspaces.",
+      citations: ["SYSTEM-FALLBACK"],
+      grounded: false,
+    };
+  }
+
+  const context = buildGroundedContext(module);
+
+  return {
+    status: "ok",
+    model,
+    latencyMs: Date.now() - start,
+    answer: `[Role: ${role.toUpperCase()} | Module: ${module.toUpperCase()}] Query: "${prompt}". ${context.summary}`,
+    citations: context.citations,
+    grounded: true,
+  };
+}
