@@ -8,6 +8,7 @@ import salesRouter from "./routes/sales.js";
 import vendorsRouter from "./routes/vendors.js";
 import aiRouter from "./routes/ai.js";
 import eventsRouter from "./routes/events.js";
+import executiveRouter from "./routes/executive.js";
 import { attachAuthContext, requireModuleAccess } from "./middleware/authRbac.js";
 import { telemetryMiddleware, getMetricsSnapshot } from "./middleware/observability.js";
 import { securityHeadersMiddleware, createRateLimiter } from "./middleware/securityHardening.js";
@@ -34,7 +35,17 @@ export function createApp({ rateLimitMax = 200 } = {}) {
   app.get("/ready", (req, res) => {
     res.json({
       status: "ready",
-      modules: ["auth", "finance", "procurement", "inventory", "sales", "vendors", "ai", "events"],
+      modules: [
+        "auth",
+        "executive",
+        "finance",
+        "procurement",
+        "inventory",
+        "sales",
+        "vendors",
+        "ai",
+        "events",
+      ],
     });
   });
 
@@ -46,6 +57,7 @@ export function createApp({ rateLimitMax = 200 } = {}) {
   });
 
   app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/executive", requireModuleAccess("executive"), executiveRouter);
   app.use("/api/v1/finance", requireModuleAccess("finance"), financeRouter);
   app.use("/api/v1/procurement", requireModuleAccess("procurement"), procurementRouter);
   app.use("/api/v1/inventory", requireModuleAccess("inventory"), inventoryRouter);
