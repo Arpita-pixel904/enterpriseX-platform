@@ -49,6 +49,13 @@ export const stockAdjustmentSchema = z.object({
   reason: z.string().trim().min(3, "Adjustment reason is required"),
 });
 
+export const warehouseTransferSchema = z.object({
+  sku: z.string().trim().min(3, "SKU is required"),
+  fromWarehouse: z.string().trim().min(3, "Source warehouse is required"),
+  toWarehouse: z.string().trim().min(3, "Destination warehouse is required"),
+  quantity: z.number().int().positive("Transfer quantity must be a positive integer"),
+});
+
 export const createSalesOrderSchema = z.object({
   customerName: z.string().trim().min(3, "Customer name is required"),
   sku: z.string().trim().min(3, "SKU is required"),
