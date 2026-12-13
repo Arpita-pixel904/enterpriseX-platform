@@ -1,5 +1,6 @@
 import { ApiError } from "../middleware/errorHandler.js";
 import { recordStockMovement } from "./inventoryEngine.js";
+import { publishDomainEvent } from "./erpEventBus.js";
 
 export function dispatchAndRecognizeRevenue({ store, orderId, actorEmail }) {
   const order = store.salesOrders.find((o) => o.id === orderId);
@@ -21,7 +22,6 @@ export function dispatchAndRecognizeRevenue({ store, orderId, actorEmail }) {
   const unitCost = stockItem ? stockItem.unitCost : 1000;
   const cogsAmount = order.quantity * unitCost;
 
-  // 1. Update order status & generate customer invoice
   order.status = "Invoiced";
   order.dispatchedBy = actorEmail;
   order.dispatchedAt = new Date().toISOString();
@@ -37,7 +37,6 @@ export function dispatchAndRecognizeRevenue({ store, orderId, actorEmail }) {
   };
   store.customerInvoices.unshift(invoice);
 
-  // 2. Record outbound warehouse movement
   const movement = recordStockMovement(store, {
     sku: order.sku,
     movementType: "SALES_OUT",
@@ -45,7 +44,6 @@ export function dispatchAndRecognizeRevenue({ store, orderId, actorEmail }) {
     referenceDoc: order.id,
   });
 
-  // 3. Auto-post balanced Double-Entry Revenue & COGS Journal Entry in Finance
   const revenueJournal = {
     id: `JE-2026-${103 + store.journalEntries.length}`,
     reference: `O2C Revenue & COGS Recognition - ${order.id} (${order.customerName})`,
@@ -64,6 +62,18 @@ export function dispatchAndRecognizeRevenue({ store, orderId, actorEmail }) {
     createdAt: new Date().toISOString(),
   };
   store.journalEntries.unshift(revenueJournal);
+
+  publishDomainEvent({
+    type: "O2C_REVENUE_POSTED",
+    sourceModule: "sales",
+    idempotencyKey: `o2c-${order.id}`,
+    payload: {
+      orderId: order.id,
+      invoiceId: invoice.id,
+      journalId: revenueJournal.id,
+      amount: order.totalAmount,
+    },
+  });
 
   return {
     order,

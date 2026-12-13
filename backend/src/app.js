@@ -7,6 +7,7 @@ import inventoryRouter from "./routes/inventory.js";
 import salesRouter from "./routes/sales.js";
 import vendorsRouter from "./routes/vendors.js";
 import aiRouter from "./routes/ai.js";
+import eventsRouter from "./routes/events.js";
 import { attachAuthContext, requireModuleAccess } from "./middleware/authRbac.js";
 import { telemetryMiddleware, getMetricsSnapshot } from "./middleware/observability.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
@@ -30,7 +31,7 @@ export function createApp() {
   app.get("/ready", (req, res) => {
     res.json({
       status: "ready",
-      modules: ["auth", "finance", "procurement", "inventory", "sales", "vendors", "ai"],
+      modules: ["auth", "finance", "procurement", "inventory", "sales", "vendors", "ai", "events"],
     });
   });
 
@@ -48,6 +49,7 @@ export function createApp() {
   app.use("/api/v1/sales", requireModuleAccess("sales"), salesRouter);
   app.use("/api/v1/vendors", requireModuleAccess("vendors"), vendorsRouter);
   app.use("/api/v1/ai", aiRouter);
+  app.use("/api/v1/events", eventsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
