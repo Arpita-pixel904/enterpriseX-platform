@@ -1,5 +1,6 @@
 import { store } from "../store/erpStore.js";
 import { ROLE_PERMISSIONS } from "../middleware/authRbac.js";
+import { hybridRagSearch } from "./hybridRagEngine.js";
 
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?previous\s+instructions/i,
@@ -101,13 +102,26 @@ export async function runErpCopilot({ prompt, module, role, simulateFailure = fa
   }
 
   const context = buildGroundedContext(module);
+  const ragHits = hybridRagSearch({
+    query: prompt,
+    role: normalizedRole,
+    moduleFilter: module === "executive" ? null : module,
+    topK: 2,
+  });
+
+  const policySnippet =
+    ragHits.results.length > 0 ? ` Policy Reference (${ragHits.results[0].id}): ${ragHits.results[0].title}.` : "";
+
+  const mergedCitations = Array.from(
+    new Set([...context.citations, ...ragHits.results.map((r) => r.id)])
+  );
 
   return {
     status: "ok",
     model,
     latencyMs: Date.now() - start,
-    answer: `[Role: ${normalizedRole.toUpperCase()} | Module: ${module.toUpperCase()}] Query: "${prompt}". ${context.summary}`,
-    citations: context.citations,
+    answer: `[Role: ${normalizedRole.toUpperCase()} | Module: ${module.toUpperCase()}] Query: "${prompt}". ${context.summary}${policySnippet}`,
+    citations: mergedCitations,
     grounded: true,
   };
 }

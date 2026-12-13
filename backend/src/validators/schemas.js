@@ -71,3 +71,19 @@ export const aiQuerySchema = z.object({
   role: z.string().trim().default("admin"),
   simulateFailure: z.boolean().optional().default(false),
 });
+
+export const ragSearchSchema = z.object({
+  query: z.string().trim().min(2, "Search query must be at least 2 characters").max(500),
+  moduleFilter: z
+    .enum(["finance", "procurement", "inventory", "sales", "vendors"])
+    .optional(),
+  topK: z.number().int().min(1).max(10).optional().default(3),
+  role: z.string().trim().optional().default("admin"),
+});
+
+export const ragIngestSchema = z.object({
+  id: z.string().trim().optional(),
+  module: z.enum(["finance", "procurement", "inventory", "sales", "vendors"]),
+  title: z.string().trim().min(4, "Document title is required"),
+  content: z.string().trim().min(10, "Document content must be at least 10 characters"),
+});
