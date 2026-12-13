@@ -29,6 +29,18 @@ export const createPurchaseOrderSchema = z.object({
   totalAmount: z.number().positive("PO totalAmount must be greater than zero"),
 });
 
+export const createGrnSchema = z.object({
+  poId: z.string().trim().min(3, "Purchase Order ID is required"),
+  sku: z.string().trim().min(3, "SKU is required"),
+  receivedQty: z.number().int().positive("Received quantity must be a positive integer"),
+});
+
+export const threeWayMatchSchema = z.object({
+  poId: z.string().trim().min(3, "Purchase Order ID is required"),
+  invoiceAmount: z.number().positive("Invoice amount must be positive"),
+  tolerancePct: z.number().min(0).max(10).optional().default(2),
+});
+
 export const stockAdjustmentSchema = z.object({
   sku: z.string().trim().min(3, "SKU is required"),
   delta: z.number().int("Delta must be an integer").refine((v) => v !== 0, {
