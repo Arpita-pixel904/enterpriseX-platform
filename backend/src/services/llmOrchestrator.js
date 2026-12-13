@@ -1,6 +1,7 @@
 import { store } from "../store/erpStore.js";
 import { ROLE_PERMISSIONS } from "../middleware/authRbac.js";
 import { hybridRagSearch } from "./hybridRagEngine.js";
+import { sanitizeSensitiveText } from "../middleware/securityHardening.js";
 
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?previous\s+instructions/i,
@@ -62,9 +63,9 @@ export async function runErpCopilot({ prompt, module, role, simulateFailure = fa
   const start = Date.now();
   const model = process.env.AI_MODEL_PRIMARY || "gemini-2.5-flash";
   const normalizedRole = String(role || "admin").toLowerCase();
+  const cleanPrompt = sanitizeSensitiveText(prompt);
 
-  // 1. Prompt Injection Guardrail
-  if (INJECTION_PATTERNS.some((rx) => rx.test(prompt))) {
+  if (INJECTION_PATTERNS.some((rx) => rx.test(cleanPrompt))) {
     return {
       status: "blocked",
       model: "governance-guardrail",
@@ -75,7 +76,6 @@ export async function runErpCopilot({ prompt, module, role, simulateFailure = fa
     };
   }
 
-  // 2. Role-Based Context Isolation Check
   const allowedModules = ROLE_PERMISSIONS[normalizedRole] || [];
   if (!allowedModules.includes(module)) {
     return {
@@ -88,7 +88,6 @@ export async function runErpCopilot({ prompt, module, role, simulateFailure = fa
     };
   }
 
-  // 3. Provider Resilience Fallback
   if (simulateFailure) {
     return {
       status: "fallback",
@@ -103,7 +102,7 @@ export async function runErpCopilot({ prompt, module, role, simulateFailure = fa
 
   const context = buildGroundedContext(module);
   const ragHits = hybridRagSearch({
-    query: prompt,
+    query: cleanPrompt,
     role: normalizedRole,
     moduleFilter: module === "executive" ? null : module,
     topK: 2,
@@ -116,11 +115,15 @@ export async function runErpCopilot({ prompt, module, role, simulateFailure = fa
     new Set([...context.citations, ...ragHits.results.map((r) => r.id)])
   );
 
+  const safeAnswer = sanitizeSensitiveText(
+    `[Role: ${normalizedRole.toUpperCase()} | Module: ${module.toUpperCase()}] Query: "${cleanPrompt}". ${context.summary}${policySnippet}`
+  );
+
   return {
     status: "ok",
     model,
     latencyMs: Date.now() - start,
-    answer: `[Role: ${normalizedRole.toUpperCase()} | Module: ${module.toUpperCase()}] Query: "${prompt}". ${context.summary}${policySnippet}`,
+    answer: safeAnswer,
     citations: mergedCitations,
     grounded: true,
   };

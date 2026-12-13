@@ -10,14 +10,17 @@ import aiRouter from "./routes/ai.js";
 import eventsRouter from "./routes/events.js";
 import { attachAuthContext, requireModuleAccess } from "./middleware/authRbac.js";
 import { telemetryMiddleware, getMetricsSnapshot } from "./middleware/observability.js";
+import { securityHeadersMiddleware, createRateLimiter } from "./middleware/securityHardening.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
-export function createApp() {
+export function createApp({ rateLimitMax = 200 } = {}) {
   const app = express();
 
+  app.use(securityHeadersMiddleware);
   app.use(cors());
   app.use(express.json({ limit: "1mb" }));
   app.use(telemetryMiddleware);
+  app.use(createRateLimiter({ windowMs: 60_000, maxRequests: rateLimitMax }));
   app.use(attachAuthContext);
 
   app.get("/health", (req, res) => {

@@ -8,6 +8,7 @@ import {
   requireModuleAccess,
   governanceAuditLog,
 } from "../middleware/authRbac.js";
+import { getSecurityPostureSummary } from "../middleware/securityHardening.js";
 import { ApiError } from "../middleware/errorHandler.js";
 
 const router = Router();
@@ -53,6 +54,13 @@ router.get("/audit-logs", requireAuth, requireModuleAccess("audit"), (req, res) 
     success: true,
     count: governanceAuditLog.length,
     data: governanceAuditLog,
+  });
+});
+
+router.get("/security-posture", (req, res) => {
+  res.json({
+    success: true,
+    data: getSecurityPostureSummary(),
   });
 });
 
