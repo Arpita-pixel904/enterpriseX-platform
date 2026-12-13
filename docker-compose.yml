@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: enterprisex-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: enterprisex
+      POSTGRES_PASSWORD: enterprisex_pass
+      POSTGRES_DB: enterprisex_erp
+    ports:
+      - "5432:5432"
+    volumes:
+      - enterprisex_pgdata:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d/01-migrations
+      - ./database/seeds:/docker-entrypoint-initdb.d/02-seeds
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U enterprisex -d enterprisex_erp"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  enterprisex_pgdata:
